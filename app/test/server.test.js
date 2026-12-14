@@ -31,7 +31,7 @@ test("paid endpoint answers 402 with x402 payment requirements when unpaid", asy
     settle: async () => ({ success: false }),
   };
   const seller = { issue: async () => { throw new Error("must not be reached unpaid"); } };
-  const app = createApp({ seller, facilitator });
+  const app = createApp({ seller, facilitator, payTo: "GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVSGZ" });
   const srv = app.listen(0);
   const base = `http://127.0.0.1:${srv.address().port}`;
   try {
