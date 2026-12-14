@@ -1,0 +1,35 @@
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add wasm32v1-none
+      - uses: cargo-bins/cargo-binstall@main
+      - run: cargo binstall -y --locked stellar-cli
+      - name: Test contract
+        run: cargo test --manifest-path contracts/signal-seal/Cargo.toml
+      - name: Build wasm
+        run: stellar contract build --manifest-path contracts/signal-seal/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signal_seal.wasm
+          path: contracts/signal-seal/target/wasm32v1-none/release/signal_seal.wasm
+
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
