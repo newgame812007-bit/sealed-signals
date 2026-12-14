@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sealed Signals — pay-per-signal for AI agents on Stellar</title>
+<style>
+  :root { --ink:#16181d; --muted:#5b6170; --line:#e4e6eb; --bg:#fafafa; --up:#0f7b55; --down:#b2402e; --seal:#4b47b0; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#eceef2; --muted:#9aa1ad; --line:#2b2f37; --bg:#121418; --up:#3fcf95; --down:#f08a72; --seal:#a9a5ff; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; font-weight: 600; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .stats { display:grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px; }
+  .stat { border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .stat b { display:block; font-size: 24px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  table { width:100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align:left; padding: 9px 8px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  th { color: var(--muted); font-weight: 500; }
+  .up { color: var(--up); } .down { color: var(--down); } .sealed { color: var(--seal); }
+  code { font-size: 12px; color: var(--muted); }
+  .steps { border:1px solid var(--line); border-radius:10px; padding: 4px 18px; margin-top: 32px; }
+  .steps li { margin: 8px 0; }
+  a { color: var(--seal); }
+  @media (max-width: 600px) { .stats { grid-template-columns: repeat(2, 1fr); } .hide-sm { display:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sealed Signals</h1>
+  <p class="sub">Trading signals that AI agents buy per call with x402 on Stellar. Every call is sealed on-chain before it is sold and settled against an oracle price, so the track record below can't be edited.</p>
+
+  <section class="stats" aria-label="Track record">
+    <div class="stat"><b id="s-signals">–</b><span>signals sealed</span></div>
+    <div class="stat"><b id="s-settled">–</b><span>settled</span></div>
+    <div class="stat"><b id="s-rate">–</b><span>win rate</span></div>
+    <div class="stat"><b id="s-price">–</b><span>price per signal</span></div>
+  </section>
+
+  <table>
+    <thead><tr><th>#</th><th>Asset</th><th>Call</th><th class="hide-sm">Entry (oracle)</th><th class="hide-sm">Exit (oracle)</th><th>Result</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="6">Loading…</td></tr></tbody>
+  </table>
+  <p><code id="contract"></code></p>
+
+  <ol class="steps">
+    <li>An agent calls <code>GET /signal/BTC</code> and gets <b>402 Payment Required</b>.</li>
+    <li>It signs a USDC transfer (x402 "exact" scheme); the facilitator settles it on Stellar.</li>
+    <li>It receives the call plus a secret salt, and checks <code>sha256(salt‖direction)</code> against the seal stored by the <code>SignalSeal</code> contract.</li>
+    <li>When the horizon ends, anyone with the salt — seller or buyer — calls <code>settle</code>. The contract reads the exit price from the oracle itself.</li>
+  </ol>
+</main>
+<script>
+const fmt = (v, d) => (d == null ? v : (Number(v) / 10 ** d).toLocaleString(undefined, { maximumFractionDigits: 2 }));
+const DEC = 14; // Reflector feeds report 14 decimals
+async function load() {
+  const info = await (await fetch("/api/info")).json();
+  document.getElementById("s-price").textContent = info.price + " USDC";
+  const t = await (await fetch("/api/track")).json();
+  const rows = document.getElementById("rows");
+  if (!t.contract) { rows.innerHTML = '<tr><td colspan="6">Offline demo: no contract configured.</td></tr>'; return; }
+  document.getElementById("contract").innerHTML =
+    `Contract <a href="https://stellar.expert/explorer/testnet/contract/${t.contract}" target="_blank" rel="noopener">${t.contract}</a>`;
+  const s = t.stats;
+  document.getElementById("s-signals").textContent = s.signals;
+  document.getElementById("s-settled").textContent = s.settled;
+  document.getElementById("s-rate").textContent = s.settled ? Math.round((100 * s.wins) / s.settled) + "%" : "–";
+  rows.innerHTML = t.signals.length ? t.signals.map((x) => {
+    const call = x.direction === "sealed" ? '<span class="sealed">sealed</span>' : `<span class="${x.direction.toLowerCase()}">${x.direction}</span>`;
+    const res = x.settled ? (x.win ? '<span class="up">WIN</span>' : '<span class="down">LOSS</span>') : "open";
+    return `<tr><td>${x.id}</td><td>${x.asset}</td><td>${call}</td><td class="hide-sm">${fmt(x.entry, DEC)}</td><td class="hide-sm">${x.settled ? fmt(x.exit, DEC) : "–"}</td><td>${res}</td></tr>`;
+  }).join("") : '<tr><td colspan="6">No signals yet.</td></tr>';
+}
+load().catch((e) => { document.getElementById("rows").innerHTML = `<tr><td colspan="6">${e.message}</td></tr>`; });
+setInterval(() => load().catch(() => {}), 30000);
+</script>
+</body>
+</html>
