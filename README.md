@@ -77,10 +77,13 @@ Environment variables are documented in `app/.env.example`. Secrets stay in `app
 
 | What | Link |
 |---|---|
-| SignalSeal contract | _filled in after deploy_ |
-| Oracle (Reflector, SEP-40) | _filled in after deploy_ |
-| Example x402 payment | _filled in after the first run_ |
-| Example seal / settle | _filled in after the first run_ |
+| SignalSeal contract | [`CB3L57UQ…3Z5DK62`](https://stellar.expert/explorer/testnet/contract/CB3L57UQSJEKJ6XC56DJREZGJUPVCZ7NPCH7XKHNL3LORHGIA3Z5DK62) (wasm sha256 `3bca96d1…ee595`, built by CI) |
+| Oracle (Reflector, SEP-40) | [`CCYOZJCO…MJRN63`](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63) |
+| Deploy tx | [`1ed8cf4b…44c316`](https://stellar.expert/explorer/testnet/tx/1ed8cf4b20efcab27eabb73cea62602ca6de329acbf0b37e7b03a32d7644c316) |
+| x402 payment, agent → seller, 0.01 USDC (BTC signal) | [`ece6d751…a02744`](https://stellar.expert/explorer/testnet/tx/ece6d751f415640c378bd1c8bfaf48639f5eeac58ba39d1e7aecb4341fa02744) |
+| x402 payment, agent → seller, 0.01 USDC (ETH signal) | [`fa7de91a…cbebb`](https://stellar.expert/explorer/testnet/tx/fa7de91a9404ac395f29ec7fc8eac94b03316e59a1157802e880448c1dcbbebb) |
+
+The first end-to-end run (Dec 14, 23:40 UTC+7): the agent paid twice via x402, received sealed calls #0 (BTC) and #1 (ETH), and verified both commitments against the contract before using them.
 
 ## Honest status
 
@@ -88,9 +91,9 @@ Environment variables are documented in `app/.env.example`. Secrets stay in `app
 |---|---|
 | Contract: seal / settle / stats, oracle entry and exit, 7 unit tests | done |
 | x402 paywall (Express middleware, public Coinbase testnet facilitator) | done, 402 path unit-tested |
-| Buyer agent: pay, verify, settle | done, needs testnet USDC to run |
+| Buyer agent: pay, verify, settle | done, run on testnet (links above) |
 | Dashboard from on-chain data | done |
-| Testnet deployment and end-to-end run | pending, links above |
+| Testnet deployment and end-to-end paid run | done, links above. First on-chain settle due one hour after sealing |
 | Mainnet | not planned for the hackathon |
 
 Things we chose not to do: there is no custom token, no prediction "betting", and no custody of buyer funds. Payments go directly from the agent to the seller through the facilitator.
