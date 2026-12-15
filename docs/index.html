@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sealed Signals – live track record (Stellar testnet)</title>
+<meta name="description" content="Every Sealed Signals call, read live from the SignalSeal Soroban contract on Stellar testnet. No server, no database.">
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --text:#e6edf3; --muted:#8b949e; --win:#3fb950; --loss:#f85149; --seal:#d29922; --accent:#7c8cff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:1080px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-size:28px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2 { font-size:18px; margin:36px 0 12px; }
+  .sub { color:var(--muted); margin:0 0 20px; max-width:760px; }
+  a { color:var(--accent); }
+  code, .mono { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:13px; }
+  .meta { display:flex; flex-wrap:wrap; gap:8px 18px; color:var(--muted); font-size:13px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:22px 0 4px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .tile b { display:block; font-size:28px; line-height:1.2; font-variant-numeric:tabular-nums; }
+  .tile span { color:var(--muted); font-size:13px; }
+  .wrap { overflow-x:auto; border:1px solid var(--line); border-radius:10px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); }
+  th, td { padding:10px 12px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  tr:last-child td { border-bottom:0; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:600; }
+  .win { background:rgba(63,185,80,.15); color:var(--win); }
+  .loss { background:rgba(248,81,73,.15); color:var(--loss); }
+  .sealed { background:rgba(210,153,34,.15); color:var(--seal); }
+  .muted { color:var(--muted); }
+  #status { margin:14px 0; color:var(--muted); font-size:13px; }
+  .err { color:var(--loss); }
+  form { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; display:grid; gap:10px; grid-template-columns:90px 1fr 130px auto; align-items:end; }
+  label { font-size:12px; color:var(--muted); display:grid; gap:4px; }
+  input, select, button { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
+  button { background:var(--accent); border-color:var(--accent); color:#0d1117; font-weight:600; cursor:pointer; }
+  #verifyOut { margin-top:10px; min-height:22px; }
+  ol { padding-left:20px; color:var(--muted); max-width:780px; }
+  ol b { color:var(--text); }
+  footer { margin-top:44px; color:var(--muted); font-size:13px; }
+  @media (max-width:640px) { form { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sealed Signals</h1>
+  <p class="sub">Live track record of every signal sold through the API, read straight from the <b>SignalSeal</b> Soroban contract on Stellar testnet by your browser. There is no server or database behind this page, so the seller cannot edit what you see.</p>
+  <div class="meta">
+    <span>Contract <a class="mono" id="cLink" target="_blank" rel="noopener"></a></span>
+    <span>Oracle: Reflector (SEP-40)</span>
+    <span><a href="https://github.com/newgame812007-bit/sealed-signals" target="_blank" rel="noopener">Source on GitHub</a></span>
+  </div>
+
+  <div class="tiles">
+    <div class="tile"><b id="tSignals">–</b><span>signals sealed</span></div>
+    <div class="tile"><b id="tSettled">–</b><span>settled on-chain</span></div>
+    <div class="tile"><b id="tWins" style="color:var(--win)">–</b><span>wins</span></div>
+    <div class="tile"><b id="tLosses" style="color:var(--loss)">–</b><span>losses</span></div>
+    <div class="tile"><b id="tRate">–</b><span>hit rate (settled)</span></div>
+  </div>
+  <div id="status">Reading the contract…</div>
+
+  <h2>Every signal, newest first</h2>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>#</th><th>Asset</th><th>Sealed (UTC)</th><th>Horizon</th><th class="num">Entry (oracle)</th><th>Call</th><th class="num">Exit (oracle)</th><th>Result</th><th>Commitment</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="9" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+  <p class="muted" style="font-size:13px">Until a signal is settled, the contract only holds <code>sha256(salt ‖ direction)</code>, so nobody can see the call before its buyers do. Entry and exit prices are read by the contract from the oracle, never typed in by the seller.</p>
+
+  <h2>Check a seal yourself</h2>
+  <p class="sub">Bought a signal? Paste the salt you received. Your browser hashes it and compares the result with the commitment stored on-chain.</p>
+  <form id="verify">
+    <label>Signal #<input id="vId" type="number" min="0" value="0" required></label>
+    <label>Salt (64 hex chars)<input id="vSalt" class="mono" pattern="[0-9a-fA-F]{64}" placeholder="e.g. 9f3c…" required></label>
+    <label>Direction<select id="vDir"><option value="1">UP</option><option value="2">DOWN</option></select></label>
+    <button type="submit">Verify</button>
+  </form>
+  <div id="verifyOut"></div>
+
+  <h2>How it works</h2>
+  <ol>
+    <li><b>Seal.</b> Before selling, the seller stores <code>sha256(salt ‖ direction)</code> on-chain; the contract reads the entry price from Reflector itself.</li>
+    <li><b>Pay.</b> An AI agent calls <code>GET /signal/BTC</code>, gets HTTP 402 and pays 0.01 USDC with x402 on Stellar.</li>
+    <li><b>Verify.</b> The agent receives the call plus the salt and checks the commitment on-chain before acting.</li>
+    <li><b>Settle.</b> After the horizon, anyone holding the salt calls <code>settle</code>; the contract reads the exit price and records WIN or LOSS forever.</li>
+  </ol>
+
+  <footer>Testnet demo built for Stellar Hacks: Full Orbit. Signals come from a deliberately simple public rule (close vs 20-period SMA); the product is the payment and verification layer, not the strategy.</footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js"></script>
+<script>
+const CONTRACT = "CB3L57UQSJEKJ6XC56DJREZGJUPVCZ7NPCH7XKHNL3LORHGIA3Z5DK62";
+const SOURCE   = "GDNAOEGOSV5WDDJXMYUHMRIFB62LB7PPJMLA7MKL64R7H7BZIRA6Q5O2"; // any existing account works for read-only simulation
+const RPC      = "https://soroban-testnet.stellar.org";
+const PRICE_DECIMALS = 14; // Reflector testnet feed
+const EXPLORER = "https://stellar.expert/explorer/testnet";
+
+const S = window.StellarSdk;
+const server = new S.rpc.Server(RPC);
+const $ = (id) => document.getElementById(id);
+const cLink = $("cLink");
+cLink.href = `${EXPLORER}/contract/${CONTRACT}`;
+cLink.textContent = CONTRACT.slice(0, 6) + "…" + CONTRACT.slice(-6);
+
+async function read(method, ...args) {
+  const contract = new S.Contract(CONTRACT);
+  const tx = new S.TransactionBuilder(new S.Account(SOURCE, "0"), { fee: "100", networkPassphrase: S.Networks.TESTNET })
+    .addOperation(contract.call(method, ...args)).setTimeout(60).build();
+  const sim = await server.simulateTransaction(tx);
+  if (S.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return S.scValToNative(sim.result.retval);
+}
+const u32 = (n) => S.nativeToScVal(n, { type: "u32" });
+
+function price(v) {
+  const n = Number(BigInt(v)) / 10 ** PRICE_DECIMALS;
+  return n ? "$" + n.toLocaleString("en-US", { maximumFractionDigits: n < 10 ? 4 : 2 }) : "–";
+}
+const when = (s) => new Date(Number(s) * 1000).toISOString().slice(0, 16).replace("T", " ");
+function dur(s) { s = Number(s); return s % 86400 === 0 ? s / 86400 + " d" : s % 3600 === 0 ? s / 3600 + " h" : Math.round(s / 60) + " min"; }
+const hex = (b) => Array.from(b instanceof Uint8Array ? b : new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
+const dirName = (d) => ({ 1: "UP", 2: "DOWN" })[Number(d)] || "?";
+
+const cache = {};
+async function load() {
+  const [stats, count] = await Promise.all([read("stats"), read("count")]);
+  const st = { signals: Number(stats.signals), settled: Number(stats.settled), wins: Number(stats.wins), losses: Number(stats.losses) };
+  $("tSignals").textContent = st.signals;
+  $("tSettled").textContent = st.settled;
+  $("tWins").textContent = st.wins;
+  $("tLosses").textContent = st.losses;
+  $("tRate").textContent = st.settled ? Math.round((100 * st.wins) / st.settled) + "%" : "–";
+
+  const n = Number(count);
+  const ids = Array.from({ length: n }, (_, i) => n - 1 - i);
+  const sigs = await Promise.all(ids.map((id) => read("signal", u32(id)).then((s) => (cache[id] = s)).catch(() => null)));
+  const now = Date.now() / 1000;
+  $("rows").innerHTML = sigs.map((s, k) => {
+    if (!s) return `<tr><td>${ids[k]}</td><td colspan="8" class="muted">could not read</td></tr>`;
+    const due = Number(s.created) + Number(s.horizon);
+    const res = s.settled
+      ? `<span class="pill ${s.win ? "win" : "loss"}">${s.win ? "WIN" : "LOSS"}</span>`
+      : `<span class="pill sealed">${due > now ? "sealed · due " + when(due).slice(5) : "sealed · awaiting settle"}</span>`;
+    const c = hex(s.commitment);
+    return `<tr><td>${ids[k]}</td><td><b>${s.asset}</b></td><td class="mono">${when(s.created)}</td><td>${dur(s.horizon)}</td>
+      <td class="num">${price(s.entry)}</td><td>${s.settled ? dirName(s.direction) : '<span class="muted">hidden</span>'}</td>
+      <td class="num">${s.settled ? price(s.exit) : "–"}</td><td>${res}</td><td class="mono muted" title="${c}">${c.slice(0, 10)}…</td></tr>`;
+  }).join("") || `<tr><td colspan="9" class="muted">No signals yet.</td></tr>`;
+  $("status").textContent = `Read live from Stellar testnet at ${new Date().toLocaleTimeString()} · refreshes every 60 s`;
+}
+
+function run() {
+  load().catch((e) => { $("status").innerHTML = `<span class="err">Could not reach the contract: ${e.message}</span>`; });
+}
+run();
+setInterval(run, 60000);
+
+$("verify").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const out = $("verifyOut");
+  out.textContent = "Checking…";
+  try {
+    const id = Number($("vId").value);
+    const s = cache[id] || (cache[id] = await read("signal", u32(id)));
+    const salt = new Uint8Array($("vSalt").value.match(/../g).map((h) => parseInt(h, 16)));
+    const buf = new Uint8Array(36);
+    buf.set(salt, 0);
+    new DataView(buf.buffer).setUint32(32, Number($("vDir").value), false);
+    const mine = hex(await crypto.subtle.digest("SHA-256", buf));
+    const onchain = hex(s.commitment);
+    out.innerHTML = mine === onchain
+      ? `<span class="pill win">MATCH</span> This salt and direction are exactly what signal #${id} sealed on-chain.`
+      : `<span class="pill loss">NO MATCH</span> <span class="muted">hash ${mine.slice(0, 16)}… vs on-chain ${onchain.slice(0, 16)}…</span>`;
+  } catch (e) {
+    out.innerHTML = `<span class="err">${e.message}</span>`;
+  }
+});
+</script>
+</body>
+</html>
