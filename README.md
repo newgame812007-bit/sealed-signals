@@ -2,6 +2,8 @@
 
 **Pay-per-signal market data for AI agents on Stellar, with a track record nobody can edit.**
 
+**Live dashboard:** https://newgame812007-bit.github.io/sealed-signals/ (reads every signal straight from the contract in your browser, with a seal checker) · **Demo video:** https://youtu.be/nQ685Ulu9Xw
+
 Agents pay a few cents of USDC per signal using **x402** on Stellar. Before a signal is sold, its direction is **sealed on-chain** by the `SignalSeal` Soroban contract. The contract reads the **entry price from a SEP-40 oracle** itself, so the seller can't pick it. When the horizon ends, **anyone holding the reveal salt** settles the call against the oracle's exit price: the seller, or any buyer who paid. Wins and losses land on-chain and stay there.
 
 > Built for **Stellar Hacks: Full Orbit**. Everything in this repository was written during the hackathon, starting Dec 14, 2026 (see the commit history).
