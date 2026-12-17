@@ -50,6 +50,25 @@ Until a call is settled, the public only sees a hash, so paying buyers keep thei
 
 The signal model is a **deliberately simple demo** (daily close vs 20-day SMA, via Binance's public market-data API). The point is the payment and verification layer. Swap in any model by replacing `computeSignal`.
 
+## Judge quick check (1 minute, no wallet)
+
+```bash
+cd app
+npm install
+npm run audit
+```
+
+`npm run audit` needs only Node.js ≥ 20 and internet: no keys, no USDC, no `.env`. It reads the live
+`SignalSeal` contract on testnet through RPC simulation, prints every signal (asset, time, entry price,
+revealed direction, exit price, WIN/LOSS) and checks the record end to end:
+
+- `stats()` agrees with the individual signals (count, settled, wins, losses);
+- every recorded WIN/LOSS matches its own oracle entry and exit price;
+- no unsettled signal has leaked its direction.
+
+It exits non-zero if anything is inconsistent. CI runs it against the live contract on every push
+(`audit-testnet` job). Pass another contract id as `npm run audit -- <CONTRACT_ID>`.
+
 ## How to run
 
 You need Node.js ≥ 20. To build the contract yourself you also need Rust and `stellar-cli`. CI builds it and publishes `release/signal_seal.wasm`.
@@ -97,6 +116,7 @@ First end-to-end run (Dec 14, 23:40 UTC+7): the agent paid twice via x402, recei
 | x402 paywall (Express middleware, public Coinbase testnet facilitator) | done, 402 path unit-tested |
 | Buyer agent: pay, verify, settle | done, run on testnet (links above) |
 | Dashboard from on-chain data | done |
+| Zero-setup audit (`npm run audit`), unit-tested and run by CI against testnet | done |
 | Testnet deployment, paid run and on-chain settlement | done, links above |
 | Mainnet | not planned for the hackathon |
 
