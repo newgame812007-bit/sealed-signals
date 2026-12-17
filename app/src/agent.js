@@ -97,7 +97,8 @@ async function main() {
 
   if (settle) {
     for (const s of bought) {
-      const wait = s.settleAfter - (await chain.networkNow()) + 30;
+      // The oracle ticks every ~5 min, so give it time to pass the horizon.
+      const wait = s.settleAfter - (await chain.networkNow()) + 330;
       if (wait > 0) {
         console.log(`\nwaiting ${wait}s to settle #${s.signalId}…`);
         await new Promise((r) => setTimeout(r, wait * 1000));
@@ -108,8 +109,26 @@ async function main() {
         continue;
       }
       const kp = Keypair.fromSecret(config.agentSecret);
-      const r = await chain.settleOnChain(kp, s.signalId, dirCode(s.direction), Buffer.from(s.salt, "hex"));
-      console.log(`#${s.signalId} settled by the AGENT: ${r.win ? "WIN" : "LOSS"}  ${chain.explorerTx(r.tx)}`);
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const r = await chain.settleOnChain(kp, s.signalId, dirCode(s.direction), Buffer.from(s.salt, "hex"));
+          console.log(`#${s.signalId} settled by the AGENT: ${r.win ? "WIN" : "LOSS"}  ${chain.explorerTx(r.tx)}`);
+          break;
+        } catch (e) {
+          const again = await chain.readSignal(s.signalId).catch(() => null);
+          if (again?.settled) {
+            console.log(`#${s.signalId} already settled by seller: ${again.win ? "WIN" : "LOSS"}`);
+            break;
+          }
+          // Error #2 = TooEarly: the oracle price is not past the horizon yet.
+          if (attempt >= 10 || !String(e.message).includes("#2")) {
+            console.log(`#${s.signalId} not settled by the agent (${e.message}); the seller's settle loop will finish it`);
+            break;
+          }
+          console.log(`#${s.signalId}: oracle not past horizon yet, retrying in 60s`);
+          await new Promise((r) => setTimeout(r, 60_000));
+        }
+      }
     }
   }
   console.log(`\nspent $${spent.toFixed(2)} of $${config.agentBudgetUsd}`);
